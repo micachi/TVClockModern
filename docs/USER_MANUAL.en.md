@@ -264,6 +264,12 @@ Exported files can also be edited in a text editor (if corrupted, import falls b
 
 ## 10. Troubleshooting
 
+### "Always on top" still goes behind other apps
+
+- In the fixed version, the clock returns to the front within about a second even if another app claims topmost later
+- By Windows design, it cannot be drawn above the window you are currently using (the foreground window). Click somewhere else when you finish with that app and the clock returns to the front
+- It does not go above the taskbar or the Start menu
+
 ### The clock disappeared from the screen
 
 - Right after changing the monitor configuration, automatic correction kicks in. Wait a few seconds, or open the settings screen (from the task tray) and press "Apply"
