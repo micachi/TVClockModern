@@ -607,6 +607,7 @@ public partial class MainWindow : Window
         ApplyClickThrough();
         StartProximityWatch();
         StartTimer();
+        TopmostKeeper.Start();   // 前面移動の監視 + 番犬(何回呼んでも 1 回だけ有効)
 
         // モニタ構成・DPI 変化への追従
         void OnDisplayChanged(object? s, EventArgs e)
@@ -615,6 +616,7 @@ public partial class MainWindow : Window
             {
                 ApplyTargetMonitor();
                 ClampToScreen();
+                EnsureTopmost(force: true);   // 解像度変更後は z 順が戻るので再主張
             });
         }
         Microsoft.Win32.SystemEvents.DisplaySettingsChanged += OnDisplayChanged;
@@ -894,8 +896,50 @@ public partial class MainWindow : Window
 
     public void ApplyTopmost()
     {
-        try { Topmost = App.Settings.Topmost; }
+        try
+        {
+            Topmost = App.Settings.Topmost;
+            // WPF の Topmost は「値が変化した時」しか SetWindowPos を呼ばない。
+            // 同じ true のまま実状態だけ失われているケースがあるため、明示的に再主張する。
+            if (App.Settings.Topmost)
+            {
+                EnsureTopmost(force: true);
+            }
+            else
+            {
+                if (!IsLoaded) return;
+                var hwnd = Hwnd;
+                if (hwnd == IntPtr.Zero) return;
+                const uint flags = NativeMethods.SWP_NOMOVE | NativeMethods.SWP_NOSIZE
+                                 | NativeMethods.SWP_NOACTIVATE | NativeMethods.SWP_NOOWNERZORDER;
+                NativeMethods.SetWindowPos(hwnd, NativeMethods.HWND_NOTOPMOST, 0, 0, 0, 0, flags);
+            }
+        }
         catch (Exception ex) { Logger.Error("Topmost適用失敗", ex); }
+    }
+
+    /// <summary>「常に手前」を強制する(フォーカスは奪わない)。
+    /// force=true: 既に最前面フラグがあっても最前面帯の先頭へ上げ直す。
+    /// force=false: 最前面フラグが失われている時だけ戻す(毎秒の番犬用)。</summary>
+    public void EnsureTopmost(bool force)
+    {
+        if (!App.Settings.Topmost) return;
+        if (!IsLoaded) return;                       // 閉じた/生成前の窓には触らない
+        var hwnd = Hwnd;
+        if (hwnd == IntPtr.Zero || !NativeMethods.IsWindow(hwnd)) return;
+
+        var ex = NativeMethods.GetWindowLong(hwnd, NativeMethods.GWL_EXSTYLE);
+        var isTopmost = (ex & NativeMethods.WS_EX_TOPMOST) != 0;
+        if (!force && isTopmost) return;             // 健全: 何もしない
+
+        const uint flags = NativeMethods.SWP_NOMOVE | NativeMethods.SWP_NOSIZE
+                         | NativeMethods.SWP_NOACTIVATE | NativeMethods.SWP_NOOWNERZORDER;
+        if (!NativeMethods.SetWindowPos(hwnd, NativeMethods.HWND_TOPMOST, 0, 0, 0, 0, flags))
+        {
+            Logger.Info($"常に手前の再適用に失敗: err={System.Runtime.InteropServices.Marshal.GetLastWin32Error()}");
+            return;
+        }
+        if (!isTopmost) Logger.Info("常に手前を再適用(フラグ消失を検出)");
     }
 
     public void ApplyClickThrough()

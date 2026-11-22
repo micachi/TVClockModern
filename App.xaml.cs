@@ -300,6 +300,7 @@ public partial class App : Application
                 w.Close();
             }
             if (Clocks.Count > 0) Application.Current.MainWindow = Clocks[0];
+            TopmostKeeper.RaiseAll(force: true);
         }
         catch (Exception ex)
         {
@@ -403,6 +404,7 @@ public partial class App : Application
             try { Settings.Save(); } catch { /* 保存失敗は無視 */ }
         }
         try { _tray?.Dispose(); } catch { }
+        try { TopmostKeeper.Stop(); } catch { }
         try { if (_ownsMutex) _singleInstanceMutex?.ReleaseMutex(); } catch { }
         try { _singleInstanceMutex?.Dispose(); } catch { }
         base.OnExit(e);
@@ -503,7 +505,15 @@ public partial class App : Application
 
         // モニタ構成変化でウィンドウセットを同期
         Microsoft.Win32.SystemEvents.DisplaySettingsChanged += (_, _) =>
-            Dispatcher.BeginInvoke(() => EnsureClocks());
+            Dispatcher.BeginInvoke(() =>
+            {
+                EnsureClocks();
+                TopmostKeeper.RaiseAll(force: true);
+            });
+
+        // ロック解除 / リモート接続復帰などで最前面状態がリセットされることがある
+        Microsoft.Win32.SystemEvents.SessionSwitch += (_, _) =>
+            Dispatcher.BeginInvoke(() => TopmostKeeper.RaiseAll(force: true));
     }
 
     /// <summary>可能なら自分自身を再起動する。失敗しても例外は投げない。</summary>
