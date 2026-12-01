@@ -110,14 +110,6 @@ public sealed class ClockSettings
     public string Language { get; set; } = "auto";
     /// <summary>文字の太さ: normal / semibold / bold / extrabold</summary>
     public string FontWeight { get; set; } = "normal";
-    /// <summary>表示モード: classic(数字そのまま) / modern(秒を色の変化で表す円形表示)</summary>
-    public string DisplayMode { get; set; } = "classic";
-    /// <summary>モダンテーマ: sweep(二重円の扇形) / liquid(液面)</summary>
-    public string ModernTheme { get; set; } = "sweep";
-    /// <summary>モダンの濃い色(スイープの外円・扇形 / リキッドの0秒側の文字)</summary>
-    public string ModernDark { get; set; } = "#FF7C2D12";
-    /// <summary>モダンの明るい色(スイープの内円 / リキッドの固定色・59秒側の文字)</summary>
-    public string ModernLight { get; set; } = "#FFF59E0B";
     /// <summary>起動時に更新を確認する</summary>
     public bool CheckUpdates { get; set; } = true;
     /// <summary>最終更新確認時刻 (UTC, ISO 8601)。空または不正値=未確認</summary>
@@ -219,16 +211,6 @@ public sealed class ClockSettings
     private static double ClampFinite(double v, double min, double max, double def)
         => double.IsFinite(v) ? Math.Clamp(v, min, max) : def;
 
-    /// <summary>色文字列(#RRGGBB / #AARRGGBB)を検証し、不正なら既定色へ落とす。</summary>
-    private static string ValidColor(string? v, string fallback)
-    {
-        if (string.IsNullOrWhiteSpace(v)) return fallback;
-        var t = v.Trim();
-        return System.Text.RegularExpressions.Regex.IsMatch(t, "^#(?:[0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$")
-            ? t
-            : fallback;
-    }
-
     /// <summary>異常値の丸め。壊れた設定値・NaN・null 辞書で UI/座標計算が爆発しないようにする。
     /// インポートした設定にも使用する。何度適用しても結果が変わらない(冪等)。</summary>
     public void Sanitize()
@@ -246,12 +228,6 @@ public sealed class ClockSettings
         if (!validLanguages.Contains(Language)) Language = "auto";
         var validWeights = new[] { "normal", "semibold", "bold", "extrabold" };
         if (!validWeights.Contains(FontWeight)) FontWeight = "normal";
-        var validModes = new[] { "classic", "modern" };
-        if (!validModes.Contains(DisplayMode)) DisplayMode = "classic";
-        var validThemes = new[] { "sweep", "liquid" };
-        if (!validThemes.Contains(ModernTheme)) ModernTheme = "sweep";
-        ModernDark = ValidColor(ModernDark, "#FF7C2D12");
-        ModernLight = ValidColor(ModernLight, "#FFF59E0B");
         var validEffects = new[] { "none", "flipx", "flipy", "slideup", "slidedown", "fade", "crossfade" };
         if (!validEffects.Contains(TransitionEffect)) TransitionEffect = "crossfade";
 

@@ -43,22 +43,6 @@
                 <ScrollViewer VerticalScrollBarVisibility="Auto">
                     <StackPanel Margin="12,12,12,8">
 
-                        <TextBlock x:Name="lblDisplayMode" FontWeight="Bold"/>
-                        <ComboBox x:Name="ModeBox" Margin="0,4,0,10" SelectedValuePath="Key" DisplayMemberPath="Value"
-                                  SelectionChanged="OnModeChanged"/>
-
-                        <TextBlock x:Name="lblModernTheme" FontWeight="Bold"/>
-                        <ComboBox x:Name="ThemeBox" Margin="0,4,0,10" SelectedValuePath="Key" DisplayMemberPath="Value"
-                                  SelectionChanged="OnPreviewChanged"/>
-
-                        <TextBlock x:Name="lblModernColors" FontWeight="Bold"/>
-                        <StackPanel x:Name="ModernColorRow" Orientation="Horizontal" Margin="0,4,0,10">
-                            <Button x:Name="ModernDarkButton" Width="80" Click="OnPickModernDark"/>
-                            <Rectangle x:Name="ModernDarkPreview" Width="40" Height="18" Margin="8,0,0,0" RadiusX="3" RadiusY="3" Stroke="#FF888888"/>
-                            <Button x:Name="ModernLightButton" Width="80" Margin="12,0,0,0" Click="OnPickModernLight"/>
-                            <Rectangle x:Name="ModernLightPreview" Width="40" Height="18" Margin="8,0,0,0" RadiusX="3" RadiusY="3" Stroke="#FF888888"/>
-                        </StackPanel>
-
                         <TextBlock x:Name="lblTimeFormat" FontWeight="Bold"/>
                         <ComboBox x:Name="TimeFormatBox" IsEditable="True" Margin="0,4,0,10" SelectionChanged="OnPreviewChanged"/>
 

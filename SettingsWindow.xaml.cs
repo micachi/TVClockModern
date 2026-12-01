@@ -48,11 +48,6 @@ public partial class SettingsWindow : Window
         InfoTab.Header = L.T("tab.info");
 
         lblTimeFormat.Text = L.T("label.timeFormat");
-        lblDisplayMode.Text = L.T("label.displayMode");
-        lblModernTheme.Text = L.T("label.modernTheme");
-        lblModernColors.Text = L.T("label.modernColors");
-        ModernDarkButton.Content = L.T("btn.pick");
-        ModernLightButton.Content = L.T("btn.pick");
         lblDateFormat.Text = L.T("label.dateFormat");
         ShowDateCheck.Content = L.T("check.showDate");
         lblTransitionEffect.Text = L.T("label.transitionEffect");
@@ -248,20 +243,6 @@ public partial class SettingsWindow : Window
         BoldCheck.IsChecked = s.FontWeight == "bold";
         LetterSpacingSlider.Value = s.LetterSpacing;
         SeparatorSpacingSlider.Value = s.SeparatorSpacing;
-        ModeBox.ItemsSource = new List<KeyValuePair<string, string>>
-        {
-            new("classic", L.T("mode.classic")),
-            new("modern", L.T("mode.modern")),
-        };
-        ModeBox.SelectedValue = s.DisplayMode;
-        ThemeBox.ItemsSource = new List<KeyValuePair<string, string>>
-        {
-            new("sweep", L.T("theme.sweep")),
-            new("liquid", L.T("theme.liquid")),
-        };
-        ThemeBox.SelectedValue = s.ModernTheme;
-        UpdateModernVisibility();
-
         TransitionBox.ItemsSource = new List<KeyValuePair<string, string>>
         {
             new("none", L.T("effect.none")),
@@ -323,8 +304,6 @@ public partial class SettingsWindow : Window
         UpdateColorPreview(ColorPreview, s.TextColor);
         UpdateColorPreview(OutlineColorPreview, s.OutlineColor);
         UpdateColorPreview(PreviewBgPreview, s.PreviewBackground);
-        UpdateColorPreview(ModernDarkPreview, s.ModernDark);
-        UpdateColorPreview(ModernLightPreview, s.ModernLight);
         UpdatePreviewBackground(s.PreviewBackground);
         UpdatePreview();
     }
@@ -335,19 +314,6 @@ public partial class SettingsWindow : Window
         if (PickColor(App.Settings.TextColor) is { } hex)
         {
             UpdateColorPreview(ColorPreview, hex);
-            UpdatePreview();
-        }
-    }
-
-    // ---------- モダンの色(両テーマ共通) ----------
-    private void OnPickModernDark(object sender, RoutedEventArgs e) => PickInto(ModernDarkPreview);
-    private void OnPickModernLight(object sender, RoutedEventArgs e) => PickInto(ModernLightPreview);
-
-    private void PickInto(Rectangle swatch)
-    {
-        if (PickColor(CurrentColorHex(swatch)) is { } hex)
-        {
-            UpdateColorPreview(swatch, hex);
             UpdatePreview();
         }
     }
@@ -429,39 +395,9 @@ public partial class SettingsWindow : Window
         var df = DateFormatBox.Text ?? "";
         var dateStr = string.IsNullOrWhiteSpace(df) || ShowDateCheck.IsChecked != true ? "" : SafeFormat(now, df, "yyyy/MM/dd (ddd)");
 
-        // モダンモード: 円形の専用ビューでプレビューする
-        if (string.Equals(ModeBox.SelectedValue as string, "modern", StringComparison.OrdinalIgnoreCase))
-        {
-            var theme = ThemeBox.SelectedValue as string ?? "sweep";
-            PreviewTimeHost.Children.Clear();
-            PreviewDateHost.Visibility = Visibility.Collapsed;
-
-            var modernFmt = (TimeFormatBox.Text ?? "").IndexOf('s') >= 0 ? "HH:mm" : (TimeFormatBox.Text ?? "HH:mm");
-            var (pfx, min, sfx) = ModernClockMath.SplitMinute(now, modernFmt);
-            PreviewTimeHost.Children.Add(new ModernClockView
-            {
-                Theme = theme,
-                FontFamily = family,
-                Weight = BoldCheck.IsChecked == true ? FontWeights.Bold : FontWeights.Normal,
-                TextSize = size,
-                TimeText = SafeFormat(now, modernFmt, "HH:mm"),
-                TimePrefix = pfx,
-                TimeMinute = min,
-                TimeSuffix = sfx,
-                DateText = dateStr,
-                ModernDarkColor = CurrentColorHex(ModernDarkPreview),
-                ModernLightColor = CurrentColorHex(ModernLightPreview),
-                Fraction = ModernClockMath.Fraction(now),
-                Rollover = ModernClockMath.Rollover(now.Second + now.Millisecond / 1000.0,
-                    string.Equals(theme, "liquid", StringComparison.OrdinalIgnoreCase) ? 0.45 : 0.7),
-            });
-        }
-        else
-        {
-            BuildPreviewText(PreviewTimeHost, timeStr, family, size, mainColor, outlineColor, outlineThickness, shadow);
-            BuildPreviewText(PreviewDateHost, dateStr, family, Math.Max(12, size * 0.35), mainColor, outlineColor, outlineThickness, shadow);
-            PreviewDateHost.Visibility = dateStr.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
-        }
+        BuildPreviewText(PreviewTimeHost, timeStr, family, size, mainColor, outlineColor, outlineThickness, shadow);
+        BuildPreviewText(PreviewDateHost, dateStr, family, Math.Max(12, size * 0.35), mainColor, outlineColor, outlineThickness, shadow);
+        PreviewDateHost.Visibility = dateStr.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
 
         // 数値欄(スライダーと双方向。入力中の欄は上書きしない)
         SetValueText(SizeValue, SizeSlider.Value);
@@ -631,8 +567,6 @@ public partial class SettingsWindow : Window
         s.LetterSpacing = LetterSpacingSlider.Value;
         s.SeparatorSpacing = SeparatorSpacingSlider.Value;
         s.TransitionEffect = TransitionBox.SelectedValue as string ?? "crossfade";
-        s.DisplayMode = ModeBox.SelectedValue as string ?? "classic";
-        s.ModernTheme = ThemeBox.SelectedValue as string ?? "sweep";
         s.TransitionDurationMs = (int)TransitionDurationSlider.Value;
         s.WindowOpacity = OpacitySlider.Value;
         s.TextShadow = ShadowCheck.IsChecked == true;
@@ -640,8 +574,6 @@ public partial class SettingsWindow : Window
         s.ShadowOpacity = ShadowOpacitySlider.Value;
         s.OutlineEnabled = OutlineCheck.IsChecked == true;
         s.OutlineColor = CurrentColorHex(OutlineColorPreview);
-        s.ModernDark = CurrentColorHex(ModernDarkPreview);
-        s.ModernLight = CurrentColorHex(ModernLightPreview);
         s.OutlineThickness = OutlineThicknessSlider.Value;
         s.ShowDate = ShowDateCheck.IsChecked == true;
         s.Topmost = TopmostCheck.IsChecked == true;
@@ -789,25 +721,6 @@ public partial class SettingsWindow : Window
 
     private void OnPreviewChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
         => UpdatePreview();
-
-    /// <summary>表示モードが変わったとき: モダン専用の設定の表示/非表示を切り替える。</summary>
-    private void OnModeChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
-    {
-        UpdateModernVisibility();
-        UpdatePreview();
-    }
-
-    /// <summary>モダン専用の設定(テーマ・色)は、クラシック選択時には隠す。</summary>
-    private void UpdateModernVisibility()
-    {
-        var modern = string.Equals(ModeBox.SelectedValue as string, "modern", StringComparison.OrdinalIgnoreCase);
-        var v = modern ? Visibility.Visible : Visibility.Collapsed;
-
-        lblModernTheme.Visibility = v;
-        ThemeBox.Visibility = v;
-        lblModernColors.Visibility = v;
-        ModernColorRow.Visibility = v;
-    }
 
     private void OnPreviewChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
         => UpdatePreview();
