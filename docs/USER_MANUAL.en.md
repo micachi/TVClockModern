@@ -1,6 +1,6 @@
 ﻿# TVClock Modern User Manual
 
-Covers version 1.6.1
+Covers version 1.7.0
 
 ---
 
@@ -112,6 +112,29 @@ See [6. Date and Time Format Specifiers](#6-date-and-time-format-specifiers) for
 
 - Leave blank or turn "Show Date" off to hide the date
 - Example: `yyyy/MM/dd (ddd)` → `2026/10/15 (Thu)`
+
+### Layout (how the time and date are arranged)
+
+You can pick a preset for the time/date arrangement, or combine the individual settings yourself.
+
+| Preset | Order | Alignment | Weekday |
+|---|---|---|---|
+| Standard | Time → date | Center | Inside the date |
+| Date on top | Date → time | Center | Inside the date |
+| Weekday on right | Date → time | Left | Right of the time |
+| Slanted date | Date → time | Center | Inside the date (date slanted) |
+
+- **Order**: time → date / date → time
+- **Alignment**: center / left / right
+- **Weekday**: inside the date / right of the time / hidden
+- **Slant the date**: splits the date into units such as month, separator and day, and steps each one down to the right (e.g. `12 / 01` runs diagonally)
+
+Changing an individual setting switches the preset display to "Custom" automatically. Choosing a preset again restores its combination.
+
+**Notes**
+
+- To split the weekday out ("Right of time" / "Hidden"), the date format needs `ddd` or another run of three or more `d`s (one or two `d`s mean the day of the month).
+- "Slant the date" works best with a format that has separators, such as `MM/dd` or `yyyy/MM/dd`. Formats without separators still get a step from the beginning.
 
 ### Font / Font Size
 

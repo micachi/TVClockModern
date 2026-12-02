@@ -139,6 +139,46 @@ internal static class ScreenGuard
         var changed4 = Constrain(waMain, ref r4);
         Check("constrain: zero-size rect ignored", !changed4);
 
+        // --- レイアウト(並び順・揃え・曜日の位置・斜め日付) ---
+        var (s1d, s1w) = ClockLayout.SplitWeekdayFormat("MM/dd (ddd)");
+        Check("layout: split weekday from MM/dd (ddd)", s1d == "MM/dd" && s1w == "ddd", $"{s1d}|{s1w}");
+
+        var (s2d, s2w) = ClockLayout.SplitWeekdayFormat("yyyy年M月d日(ddd)");
+        Check("layout: split weekday from japanese format", s2d == "yyyy年M月d日" && s2w == "ddd", $"{s2d}|{s2w}");
+
+        var (s3d, s3w) = ClockLayout.SplitWeekdayFormat("HH:mm  MM/dd");
+        Check("layout: no weekday leaves format intact", s3d == "HH:mm  MM/dd" && s3w == "", $"{s3d}|{s3w}");
+
+        var (s4d, s4w) = ClockLayout.SplitWeekdayFormat("M/d (d)");
+        Check("layout: single d is day, not weekday", s4w == "" && s4d == "M/d (d)", $"{s4d}|{s4w}");
+
+        var t1 = ClockLayout.Tokenize("12/01 (火)");
+        Check("layout: tokenize date with weekday", t1.Count == 6 && t1[0] == "12" && t1[1] == "/" && t1[4] == "火",
+            string.Join("·", t1));
+
+        var t2 = ClockLayout.Tokenize("2026/12/01");
+        Check("layout: tokenize long date", t2.Count == 5 && t2[0] == "2026" && t2[4] == "01", string.Join("·", t2));
+
+        var t3 = ClockLayout.Tokenize("");
+        Check("layout: tokenize empty is empty", t3.Count == 0);
+
+        Check("layout: preset match standard",
+            ClockLayout.MatchPreset("timeFirst", "center", "inline", false) == "standard");
+        Check("layout: preset match weekday-right",
+            ClockLayout.MatchPreset("dateFirst", "left", "right", false) == "weekdayRight");
+        Check("layout: preset match diagonal",
+            ClockLayout.MatchPreset("dateFirst", "center", "inline", true) == "diagonal");
+        Check("layout: unmatched values are custom",
+            ClockLayout.MatchPreset("dateFirst", "right", "hidden", true) == "custom");
+
+        var roundTrip = true;
+        foreach (var key in ClockLayout.PresetKeys)
+        {
+            var v = ClockLayout.PresetValues(key);
+            if (ClockLayout.MatchPreset(v.Order, v.Align, v.Weekday, v.Diagonal) != key) roundTrip = false;
+        }
+        Check("layout: every preset round-trips", roundTrip);
+
         // --- レポート ---
         var dir = System.IO.Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),

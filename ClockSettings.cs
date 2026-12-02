@@ -110,6 +110,16 @@ public sealed class ClockSettings
     public string Language { get; set; } = "auto";
     /// <summary>文字の太さ: normal / semibold / bold / extrabold</summary>
     public string FontWeight { get; set; } = "normal";
+
+    // --- レイアウト(時刻と日付の並べ方) ---
+    /// <summary>並び順: timeFirst(時刻→日付) / dateFirst(日付→時刻)</summary>
+    public string LayoutOrder { get; set; } = "timeFirst";
+    /// <summary>横揃え: center / left / right</summary>
+    public string LayoutAlign { get; set; } = "center";
+    /// <summary>曜日の扱い: inline(日付に含める) / right(時刻の右) / hidden(表示しない)</summary>
+    public string LayoutWeekday { get; set; } = "inline";
+    /// <summary>日付を斜め(トークンごとに段差)にする</summary>
+    public bool LayoutDiagonal { get; set; } = false;
     /// <summary>起動時に更新を確認する</summary>
     public bool CheckUpdates { get; set; } = true;
     /// <summary>最終更新確認時刻 (UTC, ISO 8601)。空または不正値=未確認</summary>
@@ -228,6 +238,12 @@ public sealed class ClockSettings
         if (!validLanguages.Contains(Language)) Language = "auto";
         var validWeights = new[] { "normal", "semibold", "bold", "extrabold" };
         if (!validWeights.Contains(FontWeight)) FontWeight = "normal";
+        var validOrders = new[] { "timeFirst", "dateFirst" };
+        if (!validOrders.Contains(LayoutOrder)) LayoutOrder = "timeFirst";
+        var validAligns = new[] { "center", "left", "right" };
+        if (!validAligns.Contains(LayoutAlign)) LayoutAlign = "center";
+        var validWeekdays = new[] { "inline", "right", "hidden" };
+        if (!validWeekdays.Contains(LayoutWeekday)) LayoutWeekday = "inline";
         var validEffects = new[] { "none", "flipx", "flipy", "slideup", "slidedown", "fade", "crossfade" };
         if (!validEffects.Contains(TransitionEffect)) TransitionEffect = "crossfade";
 

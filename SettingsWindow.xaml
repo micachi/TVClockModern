@@ -50,6 +50,30 @@
                         <ComboBox x:Name="DateFormatBox" IsEditable="True" Margin="0,4,0,10" SelectionChanged="OnPreviewChanged"/>
                         <CheckBox x:Name="ShowDateCheck" Margin="0,0,0,12" Checked="OnPreviewChanged" Unchecked="OnPreviewChanged"/>
 
+                        <!-- レイアウト(プリセット + 個別設定) -->
+                        <TextBlock x:Name="lblLayoutPreset" FontWeight="Bold"/>
+                        <ComboBox x:Name="LayoutPresetBox" Margin="0,4,0,10"
+                                  SelectedValuePath="Key" DisplayMemberPath="Value"
+                                  SelectionChanged="OnLayoutPresetChanged"/>
+
+                        <TextBlock x:Name="lblLayoutOrder" FontWeight="Bold"/>
+                        <ComboBox x:Name="LayoutOrderBox" Margin="0,4,0,6"
+                                  SelectedValuePath="Key" DisplayMemberPath="Value"
+                                  SelectionChanged="OnLayoutDetailChanged"/>
+
+                        <TextBlock x:Name="lblLayoutAlign" FontWeight="Bold"/>
+                        <ComboBox x:Name="LayoutAlignBox" Margin="0,4,0,6"
+                                  SelectedValuePath="Key" DisplayMemberPath="Value"
+                                  SelectionChanged="OnLayoutDetailChanged"/>
+
+                        <TextBlock x:Name="lblLayoutWeekday" FontWeight="Bold"/>
+                        <ComboBox x:Name="LayoutWeekdayBox" Margin="0,4,0,6"
+                                  SelectedValuePath="Key" DisplayMemberPath="Value"
+                                  SelectionChanged="OnLayoutDetailChanged"/>
+
+                        <CheckBox x:Name="LayoutDiagonalCheck" Margin="0,2,0,12"
+                                  Checked="OnLayoutDiagonalChanged" Unchecked="OnLayoutDiagonalChanged"/>
+
                         <TextBlock x:Name="lblTransitionEffect" FontWeight="Bold"/>
                         <Grid>
                             <Grid.ColumnDefinitions>
@@ -352,10 +376,7 @@
                 <!-- 大きなサイズ(最大 500)でも設定画面を圧迫しないよう、収まらない時だけ縮小表示する -->
                 <Viewbox Stretch="Uniform" StretchDirection="DownOnly" HorizontalAlignment="Center" VerticalAlignment="Center">
                     <Grid>
-                        <StackPanel>
-                            <StackPanel x:Name="PreviewTimeHost" Orientation="Horizontal" HorizontalAlignment="Center"/>
-                            <StackPanel x:Name="PreviewDateHost" Orientation="Horizontal" HorizontalAlignment="Center"/>
-                        </StackPanel>
+                        <StackPanel x:Name="PreviewHost" Orientation="Vertical"/>
                     </Grid>
                 </Viewbox>
             </Border>

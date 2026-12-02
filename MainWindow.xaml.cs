@@ -98,6 +98,9 @@ public partial class MainWindow : Window
 
     private TextLayers _timeLayers = new();
     private TextLayers _dateLayers = new();
+    private TextLayers _weekdayLayers = new();
+    private StackPanel? _diagPanel;   // 斜め日付用(トークンごとに段差)
+    private string _diagText = "";
 
     private void RebuildTextVisuals()
     {
@@ -105,14 +108,100 @@ public partial class MainWindow : Window
         var family = new FontFamily(s.FontFamily);
         var textColor = ParseColor(s.TextColor, Colors.White);
         var outlineColor = ParseColor(s.OutlineColor, Colors.Black);
-
-        // XAML のホストに接続(これが無いと画面に出ない)
-        _timeLayers.Host = TimeHost;
-        _dateLayers.Host = DateHost;
-
         var weight = StrokeText.ParseWeight(s.FontWeight);
+
+        // レイアウトごとにホストを作り直す(ClockPanel の中身は ComposeClock が組み替える)
+        _timeLayers.Host = new Grid();
+        _dateLayers.Host = new Grid();
+        _weekdayLayers.Host = new Grid();
+
         RebuildLayers(_timeLayers, family, s.FontSize, textColor, outlineColor, weight);
         RebuildLayers(_dateLayers, family, Math.Max(12, s.FontSize * 0.35), textColor, outlineColor, weight);
+        RebuildLayers(_weekdayLayers, family, Math.Max(12, s.FontSize * 0.35), textColor, outlineColor, weight);
+
+        _diagPanel = new StackPanel { Orientation = Orientation.Horizontal };
+        _diagText = "";
+
+        ComposeClock();
+        UpdateClock();
+    }
+
+    /// <summary>並び順・揃え・曜日の位置に従って ClockPanel を組み立て直す。</summary>
+    private void ComposeClock()
+    {
+        var s = App.Settings;
+        ClockPanel.Children.Clear();
+
+        var dateBlock = s.LayoutDiagonal && _diagPanel is not null
+            ? (FrameworkElement)_diagPanel
+            : _dateLayers.Host;
+
+        var composed = ClockLayout.ComposeRows(
+            _timeLayers.Host,
+            dateBlock,
+            _weekdayLayers.Host,
+            s.LayoutOrder,
+            s.LayoutAlign,
+            s.LayoutWeekday,
+            Math.Max(4, s.FontSize * 0.15));
+
+        ClockPanel.Children.Add(composed);
+    }
+
+    /// <summary>斜め日付: 日付をトークンに分け、1つごとに右・下へ段差を付けて並べる。</summary>
+    private void BuildDiagonalDate(string text)
+    {
+        var panel = _diagPanel;
+        if (panel is null) return;
+
+        panel.Children.Clear();
+        if (string.IsNullOrEmpty(text)) return;
+
+        var s = App.Settings;
+        var family = new FontFamily(s.FontFamily);
+        var textColor = ParseColor(s.TextColor, Colors.White);
+        var outlineColor = ParseColor(s.OutlineColor, Colors.Black);
+        var weight = StrokeText.ParseWeight(s.FontWeight);
+        var size = Math.Max(12, s.FontSize * 0.35);
+        var thickness = s.OutlineEnabled ? Math.Clamp(s.OutlineThickness, 0.5, 20) : 0;
+        var ob = new SolidColorBrush(outlineColor);
+        ob.Freeze();
+        var fill = new SolidColorBrush(textColor);
+        fill.Freeze();
+
+        var tokens = ClockLayout.Tokenize(text);
+        var dx = size * ClockLayout.DiagonalStepX;
+        var dy = size * ClockLayout.DiagonalStepY;
+
+        for (var i = 0; i < tokens.Count; i++)
+        {
+            var st = new StrokeText
+            {
+                Text = tokens[i],
+                Font = family,
+                FontSize = size,
+                Weight = weight,
+                Fill = fill,
+                OutlineBrush = ob,
+                OutlineThickness = thickness,
+            };
+            st.RenderTransform = new TranslateTransform(0, i * dy);
+            if (i > 0) st.Margin = new Thickness(dx, 0, 0, 0);
+            panel.Children.Add(st);
+        }
+
+        // 段差で下にはみ出す分の高さを確保する
+        panel.Margin = new Thickness(0, 0, 0, Math.Max(0, (tokens.Count - 1) * dy));
+
+        panel.Effect = s.TextShadow
+            ? new DropShadowEffect
+            {
+                BlurRadius = s.ShadowBlur,
+                ShadowDepth = Math.Min(8, s.ShadowBlur / 4),
+                Opacity = s.ShadowOpacity,
+                Color = Colors.Black,
+            }
+            : null;
     }
 
     private static Color ParseColor(string hex, Color fallback)
@@ -464,11 +553,45 @@ public partial class MainWindow : Window
             var s = App.Settings;
             SetText(_timeLayers, SafeTimeText(now, s.TimeFormat, _timeLayers.LastText), Visibility.Visible);
 
-            var dateText = string.IsNullOrWhiteSpace(s.DateFormat) || !s.ShowDate
-                ? ""
-                : SafeTimeText(now, s.DateFormat, _dateLayers.LastText);
-            SetText(_dateLayers, dateText,
-                dateText.Length == 0 ? Visibility.Collapsed : Visibility.Visible);
+            var showDate = !string.IsNullOrWhiteSpace(s.DateFormat) && s.ShowDate;
+            var dateText = "";
+            var weekdayText = "";
+
+            if (showDate)
+            {
+                var fmt = s.DateFormat!;
+                if (string.Equals(s.LayoutWeekday, "inline", StringComparison.OrdinalIgnoreCase))
+                {
+                    dateText = SafeTimeText(now, fmt, _dateLayers.LastText);
+                }
+                else
+                {
+                    // 曜日を切り離す(right=時刻の右へ / hidden=出さない)
+                    var (df, wf) = ClockLayout.SplitWeekdayFormat(fmt);
+                    if (df.Length > 0) dateText = SafeTimeText(now, df, _dateLayers.LastText);
+                    if (string.Equals(s.LayoutWeekday, "right", StringComparison.OrdinalIgnoreCase) && wf.Length > 0)
+                        weekdayText = SafeTimeText(now, wf, _weekdayLayers.LastText);
+                }
+            }
+
+            // 日付: 斜めレイアウトならトークンを組み直す(毎分1回だけ)
+            if (s.LayoutDiagonal && _diagPanel is not null)
+            {
+                if (!string.Equals(_diagText, dateText, StringComparison.Ordinal))
+                {
+                    _diagText = dateText;
+                    BuildDiagonalDate(dateText);
+                }
+                _diagPanel.Visibility = dateText.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
+            }
+            else
+            {
+                SetText(_dateLayers, dateText,
+                    dateText.Length == 0 ? Visibility.Collapsed : Visibility.Visible);
+            }
+
+            SetText(_weekdayLayers, weekdayText,
+                weekdayText.Length == 0 ? Visibility.Collapsed : Visibility.Visible);
 
             // 位置の自動保存は1分ごと(ディスクにも書くのでクラッシュ耐性あり)
             if (now.Second == 0)

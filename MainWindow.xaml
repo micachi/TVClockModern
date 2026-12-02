@@ -15,8 +15,7 @@
                     Margin="12,8,12,8"
                     MouseLeftButtonDown="OnDragMove"
                     MouseRightButtonUp="OnContextMenuRequest">
-            <Grid x:Name="TimeHost" HorizontalAlignment="Center"/>
-            <Grid x:Name="DateHost" HorizontalAlignment="Center" Margin="0,0,0,2"/>
+            <!-- 中身はレイアウト設定に従って MainWindow.ComposeClock が組み立てる -->
         </StackPanel>
     </Grid>
 </Window>

@@ -50,6 +50,11 @@ public partial class SettingsWindow : Window
         lblTimeFormat.Text = L.T("label.timeFormat");
         lblDateFormat.Text = L.T("label.dateFormat");
         ShowDateCheck.Content = L.T("check.showDate");
+        lblLayoutPreset.Text = L.T("label.layoutPreset");
+        lblLayoutOrder.Text = L.T("label.layoutOrder");
+        lblLayoutAlign.Text = L.T("label.layoutAlign");
+        lblLayoutWeekday.Text = L.T("label.layoutWeekday");
+        LayoutDiagonalCheck.Content = L.T("check.layoutDiagonal");
         lblTransitionEffect.Text = L.T("label.transitionEffect");
         lblTransitionDuration.Text = L.T("label.transitionDuration");
 
@@ -262,6 +267,42 @@ public partial class SettingsWindow : Window
         OutlineCheck.IsChecked = s.OutlineEnabled;
         OutlineThicknessSlider.Value = Math.Clamp(s.OutlineThickness, 0.5, 10);
         ShowDateCheck.IsChecked = s.ShowDate;
+
+        // レイアウト: プリセット一覧と個別設定
+        LayoutPresetBox.ItemsSource = new List<KeyValuePair<string, string>>
+        {
+            new("standard", L.T("layout.standard")),
+            new("dateTop", L.T("layout.dateTop")),
+            new("weekdayRight", L.T("layout.weekdayRight")),
+            new("diagonal", L.T("layout.diagonal")),
+            new("custom", L.T("layout.custom")),
+        };
+        LayoutOrderBox.ItemsSource = new List<KeyValuePair<string, string>>
+        {
+            new("timeFirst", L.T("layout.order.timeFirst")),
+            new("dateFirst", L.T("layout.order.dateFirst")),
+        };
+        LayoutAlignBox.ItemsSource = new List<KeyValuePair<string, string>>
+        {
+            new("center", L.T("layout.align.center")),
+            new("left", L.T("layout.align.left")),
+            new("right", L.T("layout.align.right")),
+        };
+        LayoutWeekdayBox.ItemsSource = new List<KeyValuePair<string, string>>
+        {
+            new("inline", L.T("layout.weekday.inline")),
+            new("right", L.T("layout.weekday.right")),
+            new("hidden", L.T("layout.weekday.hidden")),
+        };
+
+        _layoutUpdating = true;
+        LayoutOrderBox.SelectedValue = s.LayoutOrder;
+        LayoutAlignBox.SelectedValue = s.LayoutAlign;
+        LayoutWeekdayBox.SelectedValue = s.LayoutWeekday;
+        LayoutDiagonalCheck.IsChecked = s.LayoutDiagonal;
+        LayoutPresetBox.SelectedValue =
+            ClockLayout.MatchPreset(s.LayoutOrder, s.LayoutAlign, s.LayoutWeekday, s.LayoutDiagonal);
+        _layoutUpdating = false;
         TopmostCheck.IsChecked = s.Topmost;
         ClickThroughCheck.IsChecked = s.ClickThrough;
         KeepOnScreenCheck.IsChecked = s.KeepOnScreen;
@@ -381,7 +422,7 @@ public partial class SettingsWindow : Window
     private void UpdatePreview()
     {
         // 初期化中(XAMLのイベント発火時)は何もしない
-        if (!_ready || PreviewTimeHost is null || PreviewDateHost is null) return;
+        if (!_ready || PreviewHost is null) return;
 
         var now = DateTime.Now;
         var family = FontBox.Text is { Length: > 0 } f ? new FontFamily(f) : new FontFamily("Yu Gothic UI");
@@ -395,9 +436,52 @@ public partial class SettingsWindow : Window
         var df = DateFormatBox.Text ?? "";
         var dateStr = string.IsNullOrWhiteSpace(df) || ShowDateCheck.IsChecked != true ? "" : SafeFormat(now, df, "yyyy/MM/dd (ddd)");
 
-        BuildPreviewText(PreviewTimeHost, timeStr, family, size, mainColor, outlineColor, outlineThickness, shadow);
-        BuildPreviewText(PreviewDateHost, dateStr, family, Math.Max(12, size * 0.35), mainColor, outlineColor, outlineThickness, shadow);
-        PreviewDateHost.Visibility = dateStr.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
+        var wmode = LayoutWeekdayBox?.SelectedValue as string ?? "inline";
+        var order = LayoutOrderBox?.SelectedValue as string ?? "timeFirst";
+        var align = LayoutAlignBox?.SelectedValue as string ?? "center";
+        var diagonal = LayoutDiagonalCheck?.IsChecked == true;
+        var dateSize = Math.Max(12, size * 0.35);
+
+        // 時刻ブロック
+        var timeHost = new StackPanel { Orientation = Orientation.Horizontal };
+        BuildPreviewText(timeHost, timeStr, family, size, mainColor, outlineColor, outlineThickness, shadow);
+
+        // 日付・曜日ブロック(曜日を切り離す設定なら書式から分ける)
+        var dateText = dateStr;
+        var weekdayText = "";
+        if (dateStr.Length > 0 && wmode != "inline")
+        {
+            var (dfDate, dfWeekday) = ClockLayout.SplitWeekdayFormat(df);
+            dateText = dfDate.Length > 0 ? SafeFormat(now, dfDate, "yyyy/MM/dd") : "";
+            if (wmode == "right" && dfWeekday.Length > 0) weekdayText = SafeFormat(now, dfWeekday, "ddd");
+        }
+
+        FrameworkElement? dateBlock = null;
+        if (dateText.Length > 0)
+        {
+            if (diagonal)
+            {
+                dateBlock = BuildPreviewDiagonal(dateText, family, dateSize, mainColor, outlineColor, outlineThickness, shadow);
+            }
+            else
+            {
+                var dateHost = new StackPanel { Orientation = Orientation.Horizontal };
+                BuildPreviewText(dateHost, dateText, family, dateSize, mainColor, outlineColor, outlineThickness, shadow);
+                dateBlock = dateHost;
+            }
+        }
+
+        FrameworkElement? weekdayBlock = null;
+        if (weekdayText.Length > 0)
+        {
+            var wdHost = new StackPanel { Orientation = Orientation.Horizontal };
+            BuildPreviewText(wdHost, weekdayText, family, dateSize, mainColor, outlineColor, outlineThickness, shadow);
+            weekdayBlock = wdHost;
+        }
+
+        PreviewHost.Children.Clear();
+        PreviewHost.Children.Add(ClockLayout.ComposeRows(
+            timeHost, dateBlock, weekdayBlock, order, align, wmode, Math.Max(4, size * 0.15)));
 
         // 数値欄(スライダーと双方向。入力中の欄は上書きしない)
         SetValueText(SizeValue, SizeSlider.Value);
@@ -469,6 +553,56 @@ public partial class SettingsWindow : Window
 
         layerHost.Children.Add(panel);
         host.Children.Add(layerHost);
+    }
+
+    /// <summary>斜め日付のプレビュー(トークンごとに右・下へ段差)。</summary>
+    private FrameworkElement BuildPreviewDiagonal(string text, FontFamily family, double size,
+        Color mainColor, Color outlineColor, double outlineThickness, bool shadow)
+    {
+        var weight = BoldCheck.IsChecked == true ? FontWeights.Bold : FontWeights.Normal;
+        var fill = new SolidColorBrush(mainColor);
+        fill.Freeze();
+        Brush? ob = null;
+        if (outlineThickness > 0)
+        {
+            var obSolid = new SolidColorBrush(outlineColor);
+            obSolid.Freeze();
+            ob = obSolid;
+        }
+
+        var panel = new StackPanel { Orientation = Orientation.Horizontal };
+        if (shadow)
+        {
+            panel.Effect = new DropShadowEffect
+            {
+                BlurRadius = ShadowBlurSlider?.Value ?? 6,
+                ShadowDepth = Math.Min(8, (ShadowBlurSlider?.Value ?? 6) / 4),
+                Opacity = ShadowOpacitySlider?.Value ?? 0.85,
+                Color = Colors.Black,
+            };
+        }
+
+        var tokens = ClockLayout.Tokenize(text);
+        var dx = size * ClockLayout.DiagonalStepX;
+        var dy = size * ClockLayout.DiagonalStepY;
+        for (var i = 0; i < tokens.Count; i++)
+        {
+            var st = new StrokeText
+            {
+                Text = tokens[i],
+                Font = family,
+                FontSize = size,
+                Weight = weight,
+                Fill = fill,
+                OutlineBrush = ob,
+                OutlineThickness = outlineThickness,
+            };
+            st.RenderTransform = new TranslateTransform(0, i * dy);
+            if (i > 0) st.Margin = new Thickness(dx, 0, 0, 0);
+            panel.Children.Add(st);
+        }
+        panel.Margin = new Thickness(0, 0, 0, Math.Max(0, (tokens.Count - 1) * dy));
+        return panel;
     }
 
     private static string SafeFormat(DateTime dt, string format, string fallback)
@@ -576,6 +710,10 @@ public partial class SettingsWindow : Window
         s.OutlineColor = CurrentColorHex(OutlineColorPreview);
         s.OutlineThickness = OutlineThicknessSlider.Value;
         s.ShowDate = ShowDateCheck.IsChecked == true;
+        s.LayoutOrder = LayoutOrderBox.SelectedValue as string ?? "timeFirst";
+        s.LayoutAlign = LayoutAlignBox.SelectedValue as string ?? "center";
+        s.LayoutWeekday = LayoutWeekdayBox.SelectedValue as string ?? "inline";
+        s.LayoutDiagonal = LayoutDiagonalCheck.IsChecked == true;
         s.Topmost = TopmostCheck.IsChecked == true;
         s.ClickThrough = ClickThroughCheck.IsChecked == true;
         s.KeepOnScreen = KeepOnScreenCheck.IsChecked == true;
@@ -718,6 +856,51 @@ public partial class SettingsWindow : Window
 
     /// <summary>HKCU Run への登録/解除。実体は App.SetAutoStart。</summary>
     private static void ApplyAutoStart(bool enable) => App.SetAutoStart(enable);
+
+    // ---------- レイアウト ----------
+    private bool _layoutUpdating;
+
+    private void OnLayoutPresetChanged(object? sender, System.Windows.Controls.SelectionChangedEventArgs e)
+    {
+        if (_layoutUpdating || !_ready) return;
+        var key = LayoutPresetBox.SelectedValue as string ?? "";
+        if (Array.IndexOf(ClockLayout.PresetKeys, key) < 0) return; // custom は何もしない
+
+        var v = ClockLayout.PresetValues(key);
+        _layoutUpdating = true;
+        LayoutOrderBox.SelectedValue = v.Order;
+        LayoutAlignBox.SelectedValue = v.Align;
+        LayoutWeekdayBox.SelectedValue = v.Weekday;
+        LayoutDiagonalCheck.IsChecked = v.Diagonal;
+        _layoutUpdating = false;
+        UpdatePreview();
+    }
+
+    private void OnLayoutDetailChanged(object? sender, System.Windows.Controls.SelectionChangedEventArgs e)
+    {
+        if (_layoutUpdating || !_ready) return;
+        SyncLayoutPreset();
+    }
+
+    private void OnLayoutDiagonalChanged(object? sender, RoutedEventArgs e)
+    {
+        if (_layoutUpdating || !_ready) return;
+        SyncLayoutPreset();
+    }
+
+    /// <summary>個別設定の値に一致するプリセット名を表示へ反映する(一致しなければカスタム)。</summary>
+    private void SyncLayoutPreset()
+    {
+        var preset = ClockLayout.MatchPreset(
+            LayoutOrderBox.SelectedValue as string ?? "timeFirst",
+            LayoutAlignBox.SelectedValue as string ?? "center",
+            LayoutWeekdayBox.SelectedValue as string ?? "inline",
+            LayoutDiagonalCheck.IsChecked == true);
+        _layoutUpdating = true;
+        LayoutPresetBox.SelectedValue = preset;
+        _layoutUpdating = false;
+        UpdatePreview();
+    }
 
     private void OnPreviewChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
         => UpdatePreview();

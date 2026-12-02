@@ -19,6 +19,7 @@ Built with .NET 8 / WPF. Single exe, resident, low overhead, and designed to res
 - **Widget-like residency**: always on top / borderless / transparent background / hidden from Alt-Tab / single exe
 - **Multi-monitor support**: simultaneous display on all monitors, monitor selection, automatic adaptation to monitor configuration changes, Per-Monitor V2 DPI
 - **Rich display**: font / size / color / outline / shadow / opacity / free-format time & date formats
+- **Layout presets**: choose the time/date order, alignment, weekday position and a slanted date (4 presets + individual settings)
 - **Per-character rendering**: adjustable character spacing and separator spacing
 - **Bold**: optionally render the time and the date in bold (Text tab)
 - **Direct numeric entry**: each slider's value box accepts typed numbers (Enter to apply / Esc to cancel). Font size can go up to 500
