@@ -191,25 +191,26 @@ public partial class MainWindow : Window
             panel.Children.Add(st);
         }
 
-        // 曜日 (水) は段差にせず、最後のトークンと同じ高さへ水平に置く
+        // 曜日は段差に含めず、日付の総縦幅(段差込み)に高さを合わせて下端を揃える
+        var (tailSize, tailOffset, tailMargin) = ClockLayout.FitWeekdayTail(text, trailing, size, family, weight);
         if (trailing.Length > 0)
         {
             var tail = new StrokeText
             {
                 Text = trailing,
                 Font = family,
-                FontSize = size,
+                FontSize = tailSize,
                 Weight = weight,
                 Fill = fill,
                 OutlineBrush = ob,
                 OutlineThickness = thickness,
             };
-            tail.RenderTransform = new TranslateTransform(0, Math.Max(0, tokens.Count - 1) * dy);
+            tail.RenderTransform = new TranslateTransform(0, tailOffset);
             panel.Children.Add(tail);
         }
 
-        // 段差で下にはみ出す分の高さを確保する
-        panel.Margin = new Thickness(0, 0, 0, Math.Max(0, (tokens.Count - 1) * dy));
+        // 段差(と大きめの曜日)で下にはみ出す分の高さを確保する
+        panel.Margin = new Thickness(0, 0, 0, Math.Max(0, tailMargin));
 
         panel.Effect = s.TextShadow
             ? new DropShadowEffect

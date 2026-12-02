@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Text;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Media;
 
 namespace TVClockModern;
 
@@ -104,6 +105,68 @@ internal static class ClockLayout
         }
         if (cur.Length > 0) tokens.Add(cur.ToString());
         return tokens;
+    }
+
+    /// <summary>文字列のインク(実際に描かれる範囲)の外接矩形。縁取りは含めない。</summary>
+    public static Rect InkBounds(string? text, FontFamily family, double size, FontWeight weight)
+    {
+        if (string.IsNullOrEmpty(text) || size <= 0) return Rect.Empty;
+        var ft = new FormattedText(text, System.Globalization.CultureInfo.CurrentCulture,
+            FlowDirection.LeftToRight,
+            new Typeface(family, FontStyles.Normal, weight, FontStretches.Normal),
+            size, Brushes.White, 1.0);
+        var geo = ft.BuildGeometry(new Point(0, 0));
+        return geo is null ? Rect.Empty : geo.Bounds;
+    }
+
+    /// <summary>行の高さ(インクではなく行送り)。</summary>
+    public static double LineHeight(string? text, FontFamily family, double size, FontWeight weight)
+    {
+        if (string.IsNullOrEmpty(text) || size <= 0) return 0;
+        var ft = new FormattedText(text, System.Globalization.CultureInfo.CurrentCulture,
+            FlowDirection.LeftToRight,
+            new Typeface(family, FontStyles.Normal, weight, FontStretches.Normal),
+            size, Brushes.White, 1.0);
+        return ft.Height;
+    }
+
+    /// <summary>
+    /// 斜め日付の総縦幅(段差込みのインク範囲)に曜日のインク縦幅を合わせるレイアウトを返す。
+    /// FontSize: 曜日のフォントサイズ / OffsetY: 下端を日付の下端へ合わせる移動量 / BottomMargin: パネル下端の余白。
+    /// </summary>
+    public static (double FontSize, double OffsetY, double BottomMargin) FitWeekdayTail(
+        string? dateText, string? weekdayText, double baseSize, FontFamily family, FontWeight weight)
+    {
+        var tokens = Tokenize(dateText);
+        var dy = baseSize * DiagonalStepY;
+        var stepsH = Math.Max(0, tokens.Count - 1) * dy;
+        var tokenLine = LineHeight("0", family, baseSize, weight);
+
+        if (tokens.Count == 0 || string.IsNullOrEmpty(weekdayText))
+            return (baseSize, stepsH, stepsH);
+
+        // 日付全体のインク範囲(各トークンの段差を加味した union)
+        double top = double.MaxValue, bottom = double.MinValue;
+        for (var i = 0; i < tokens.Count; i++)
+        {
+            var b = InkBounds(tokens[i], family, baseSize, weight);
+            if (b.IsEmpty) continue;
+            top = Math.Min(top, b.Top + i * dy);
+            bottom = Math.Max(bottom, b.Bottom + i * dy);
+        }
+        if (top > bottom) return (baseSize, stepsH, stepsH);
+
+        var span = bottom - top;
+        var wb = InkBounds(weekdayText, family, baseSize, weight);
+        if (wb.IsEmpty || wb.Height <= 0 || span <= 0) return (baseSize, stepsH, stepsH);
+
+        var fitted = Math.Clamp(baseSize * span / wb.Height, 12, 500);
+        var wbFit = InkBounds(weekdayText, family, fitted, weight);
+        var offsetY = wbFit.IsEmpty ? 0 : bottom - wbFit.Bottom; // 下端を日付の下端に揃える
+        var tailLine = LineHeight(weekdayText, family, fitted, weight);
+        var needed = Math.Max(tokenLine + stepsH, offsetY + tailLine);
+        var bottomMargin = Math.Max(0, needed - Math.Max(tokenLine, tailLine));
+        return (fitted, offsetY, bottomMargin);
     }
 
     /// <summary>

@@ -618,22 +618,23 @@ public partial class SettingsWindow : Window
             if (i > 0) st.Margin = new Thickness(dx, 0, 0, 0);
             panel.Children.Add(st);
         }
+        var (tailSize, tailOffset, tailMargin) = ClockLayout.FitWeekdayTail(text, trailing, size, family, weight);
         if (trailing.Length > 0)
         {
             var tail = new StrokeText
             {
                 Text = trailing,
                 Font = family,
-                FontSize = size,
+                FontSize = tailSize,
                 Weight = weight,
                 Fill = fill,
                 OutlineBrush = ob,
                 OutlineThickness = outlineThickness,
             };
-            tail.RenderTransform = new TranslateTransform(0, Math.Max(0, tokens.Count - 1) * dy);
+            tail.RenderTransform = new TranslateTransform(0, tailOffset);
             panel.Children.Add(tail);
         }
-        panel.Margin = new Thickness(0, 0, 0, Math.Max(0, (tokens.Count - 1) * dy));
+        panel.Margin = new Thickness(0, 0, 0, Math.Max(0, tailMargin));
         return panel;
     }
 

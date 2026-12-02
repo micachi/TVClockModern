@@ -128,7 +128,7 @@ You can pick a preset for the time/date arrangement, or combine the individual s
 - **Alignment**: center / left / right
 - **Weekday**: inside the date / right of the time / hidden
 - **Slant the date**: splits the date into units such as month, separator and day, and steps each one down to the right (e.g. `12 / 01` runs diagonally)
-- Even when slanted, the weekday (e.g. `(Wed)`) is not stepped — it is placed horizontally at the level of the last date unit
+- Even when slanted, the weekday (e.g. `(Wed)`) is not stepped: its font size is chosen so its height matches the full vertical span of `12/02` (steps included), and its bottom aligns with the date
 
 Changing an individual setting switches the preset display to "Custom" automatically. Choosing a preset again restores its combination.
 

@@ -179,6 +179,34 @@ internal static class ScreenGuard
         }
         Check("layout: every preset round-trips", roundTrip);
 
+        // 斜め日付: 曜日の高さは「12/02」の総縦幅(段差込み)に一致する
+        try
+        {
+            var fam = new System.Windows.Media.FontFamily("MS Gothic");
+            var w = System.Windows.FontWeights.Normal;
+            const double baseSize = 22;
+            var dy22 = baseSize * ClockLayout.DiagonalStepY;
+            var toks = ClockLayout.Tokenize("12/02");
+            double topInk = double.MaxValue, bottomInk = double.MinValue;
+            for (var i = 0; i < toks.Count; i++)
+            {
+                var b = ClockLayout.InkBounds(toks[i], fam, baseSize, w);
+                if (b.IsEmpty) continue;
+                topInk = Math.Min(topInk, b.Top + i * dy22);
+                bottomInk = Math.Max(bottomInk, b.Bottom + i * dy22);
+            }
+            var expectSpan = bottomInk - topInk;
+            var fit = ClockLayout.FitWeekdayTail("12/02", "(水)", baseSize, fam, w);
+            var gotInk = ClockLayout.InkBounds("(水)", fam, fit.FontSize, w).Height;
+            Check("layout: weekday tail matches slanted span",
+                expectSpan > 0 && gotInk > 0 && Math.Abs(gotInk - expectSpan) < 1.0 && fit.FontSize > baseSize,
+                $"{gotInk:0.0} vs {expectSpan:0.0} (size {fit.FontSize:0.0})");
+        }
+        catch (Exception ex)
+        {
+            Check("layout: weekday tail matches slanted span", false, ex.GetType().Name);
+        }
+
         // --- レポート ---
         var dir = System.IO.Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
