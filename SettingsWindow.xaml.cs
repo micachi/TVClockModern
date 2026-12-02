@@ -461,7 +461,24 @@ public partial class SettingsWindow : Window
         {
             if (diagonal)
             {
-                dateBlock = BuildPreviewDiagonal(dateText, family, dateSize, mainColor, outlineColor, outlineThickness, shadow);
+                // 曜日 (水) は段差にせず、最後のトークンと同じ高さへ水平に置く
+                var diagText = dateText;
+                var diagTrailing = "";
+                if (wmode == "inline")
+                {
+                    var (dfInline, wfInline) = ClockLayout.SplitWeekdayFormat(df);
+                    if (dfInline.Length > 0 && wfInline.Length > 0)
+                    {
+                        var dateOnly = SafeFormat(now, dfInline, "yyyy/MM/dd");
+                        if (dateOnly.Length > 0 && dateText.Length > dateOnly.Length &&
+                            dateText.StartsWith(dateOnly, StringComparison.Ordinal))
+                        {
+                            diagTrailing = dateText.Substring(dateOnly.Length);
+                            diagText = dateOnly;
+                        }
+                    }
+                }
+                dateBlock = BuildPreviewDiagonal(diagText, diagTrailing, family, dateSize, mainColor, outlineColor, outlineThickness, shadow);
             }
             else
             {
@@ -555,8 +572,8 @@ public partial class SettingsWindow : Window
         host.Children.Add(layerHost);
     }
 
-    /// <summary>斜め日付のプレビュー(トークンごとに右・下へ段差)。</summary>
-    private FrameworkElement BuildPreviewDiagonal(string text, FontFamily family, double size,
+    /// <summary>斜め日付のプレビュー(トークンごとに右・下へ段差)。trailing は段差にせず最後のトークンと同じ高さへ。</summary>
+    private FrameworkElement BuildPreviewDiagonal(string text, string trailing, FontFamily family, double size,
         Color mainColor, Color outlineColor, double outlineThickness, bool shadow)
     {
         var weight = BoldCheck.IsChecked == true ? FontWeights.Bold : FontWeights.Normal;
@@ -600,6 +617,21 @@ public partial class SettingsWindow : Window
             st.RenderTransform = new TranslateTransform(0, i * dy);
             if (i > 0) st.Margin = new Thickness(dx, 0, 0, 0);
             panel.Children.Add(st);
+        }
+        if (trailing.Length > 0)
+        {
+            var tail = new StrokeText
+            {
+                Text = trailing,
+                Font = family,
+                FontSize = size,
+                Weight = weight,
+                Fill = fill,
+                OutlineBrush = ob,
+                OutlineThickness = outlineThickness,
+            };
+            tail.RenderTransform = new TranslateTransform(0, Math.Max(0, tokens.Count - 1) * dy);
+            panel.Children.Add(tail);
         }
         panel.Margin = new Thickness(0, 0, 0, Math.Max(0, (tokens.Count - 1) * dy));
         return panel;

@@ -148,8 +148,9 @@ public partial class MainWindow : Window
         ClockPanel.Children.Add(composed);
     }
 
-    /// <summary>斜め日付: 日付をトークンに分け、1つごとに右・下へ段差を付けて並べる。</summary>
-    private void BuildDiagonalDate(string text)
+    /// <summary>斜め日付: 日付をトークンに分け、1つごとに右・下へ段差を付けて並べる。
+    /// trailing(例: " (水)")は段差にせず、最後のトークンと同じ高さへ水平に置く。</summary>
+    private void BuildDiagonalDate(string text, string trailing)
     {
         var panel = _diagPanel;
         if (panel is null) return;
@@ -188,6 +189,23 @@ public partial class MainWindow : Window
             st.RenderTransform = new TranslateTransform(0, i * dy);
             if (i > 0) st.Margin = new Thickness(dx, 0, 0, 0);
             panel.Children.Add(st);
+        }
+
+        // 曜日 (水) は段差にせず、最後のトークンと同じ高さへ水平に置く
+        if (trailing.Length > 0)
+        {
+            var tail = new StrokeText
+            {
+                Text = trailing,
+                Font = family,
+                FontSize = size,
+                Weight = weight,
+                Fill = fill,
+                OutlineBrush = ob,
+                OutlineThickness = thickness,
+            };
+            tail.RenderTransform = new TranslateTransform(0, Math.Max(0, tokens.Count - 1) * dy);
+            panel.Children.Add(tail);
         }
 
         // 段差で下にはみ出す分の高さを確保する
@@ -556,6 +574,7 @@ public partial class MainWindow : Window
             var showDate = !string.IsNullOrWhiteSpace(s.DateFormat) && s.ShowDate;
             var dateText = "";
             var weekdayText = "";
+            var diagTrailing = "";
 
             if (showDate)
             {
@@ -572,15 +591,32 @@ public partial class MainWindow : Window
                     if (string.Equals(s.LayoutWeekday, "right", StringComparison.OrdinalIgnoreCase) && wf.Length > 0)
                         weekdayText = SafeTimeText(now, wf, _weekdayLayers.LastText);
                 }
+
+                // 斜め表示: 曜日 (水) は段差にせず、日付の最後のトークンと同じ高さへ水平に置く
+                if (s.LayoutDiagonal && string.Equals(s.LayoutWeekday, "inline", StringComparison.OrdinalIgnoreCase))
+                {
+                    var (dfInline, wfInline) = ClockLayout.SplitWeekdayFormat(fmt);
+                    if (dfInline.Length > 0 && wfInline.Length > 0)
+                    {
+                        var dateOnly = SafeTimeText(now, dfInline, "");
+                        if (dateOnly.Length > 0 && dateText.Length > dateOnly.Length &&
+                            dateText.StartsWith(dateOnly, StringComparison.Ordinal))
+                        {
+                            diagTrailing = dateText.Substring(dateOnly.Length); // 例: " (水)"
+                            dateText = dateOnly;
+                        }
+                    }
+                }
             }
 
             // 日付: 斜めレイアウトならトークンを組み直す(毎分1回だけ)
             if (s.LayoutDiagonal && _diagPanel is not null)
             {
-                if (!string.Equals(_diagText, dateText, StringComparison.Ordinal))
+                var diagKey = dateText + "\u0001" + diagTrailing;
+                if (!string.Equals(_diagText, diagKey, StringComparison.Ordinal))
                 {
-                    _diagText = dateText;
-                    BuildDiagonalDate(dateText);
+                    _diagText = diagKey;
+                    BuildDiagonalDate(dateText, diagTrailing);
                 }
                 _diagPanel.Visibility = dateText.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
             }
